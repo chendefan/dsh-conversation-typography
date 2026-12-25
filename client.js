@@ -10,6 +10,8 @@ const FIELDS = ['fontSource', 'fontFamily', 'fontSize', 'lineHeight', 'letterSpa
 const FONT_SOURCES = ['follow', 'builtin', 'custom']
 const FONT_SIZE_FALLBACK = 15
 const CONTENT_WIDTH_FALLBACK = 800
+const CONTENT_WIDTH_MIN = 640
+const FONT_FAMILY_LIMIT = 500
 const GENERIC_FAMILIES = new Set([
   'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif',
   'ui-monospace', 'ui-rounded', 'emoji', 'math', 'fangsong', '-apple-system', 'blinkmacsystemfont',
@@ -565,7 +567,7 @@ function normalizeConfig(value) {
     : Number(source.contentWidth)
   return {
     fontSource: FONT_SOURCES.includes(source.fontSource) ? source.fontSource : DEFAULT_CONFIG.fontSource,
-    fontFamily: typeof source.fontFamily === 'string' ? source.fontFamily.slice(0, 500) : '',
+    fontFamily: typeof source.fontFamily === 'string' ? source.fontFamily.slice(0, FONT_FAMILY_LIMIT) : '',
     fontSize: Number.isFinite(rawFontSize) && rawFontSize > 0
       ? Math.round(clamp(rawFontSize, 10, 22, FONT_SIZE_FALLBACK))
       : 0,
@@ -573,20 +575,25 @@ function normalizeConfig(value) {
     letterSpacing: roundTo(clamp(source.letterSpacing, -0.02, 0.06, DEFAULT_CONFIG.letterSpacing), 3),
     paragraphGap: roundTo(clamp(source.paragraphGap, 0.5, 2.2, DEFAULT_CONFIG.paragraphGap), 2),
     contentWidth: Number.isFinite(rawContentWidth) && rawContentWidth > 0
-      ? Math.round(clamp(rawContentWidth, 560, 1600, CONTENT_WIDTH_FALLBACK))
+      ? Math.round(clamp(rawContentWidth, CONTENT_WIDTH_MIN, 1600, CONTENT_WIDTH_FALLBACK))
       : 0,
   }
 }
 
 /** 把逗号分隔的字体名转换为安全的 CSS 字体列表（与 DSH 的字体设置规则一致）。 */
 function normalizeFontFamily(value) {
-  return String(value ?? '').split(',')
+  const families = String(value ?? '').split(',')
     .map(name => name.replace(/["'\\<>\u0000-\u001f\u007f]/gu, '').replace(/\s+/gu, ' ').trim())
     .filter(name => name !== '')
     .slice(0, 12)
     .map(name => GENERIC_FAMILIES.has(name.toLowerCase()) ? name : `"${name}"`)
-    .join(', ')
-    .slice(0, 500)
+  let list = ''
+  for (const family of families) {
+    const candidate = list === '' ? family : `${list}, ${family}`
+    if (candidate.length > FONT_FAMILY_LIMIT) break
+    list = candidate
+  }
+  return list
 }
 
 /** 生成跟随当前设置变化的 CSS 变量与对话宽度覆盖规则。 */
@@ -609,7 +616,7 @@ function buildRuntimeCss(config) {
   if (current.contentWidth > 0) {
     lines.push(
       ':root [data-conversation-content]:not([data-conversation-variant="embedded"]) {',
-      `  --dsh-chat-user-width: min(${current.contentWidth}px, max(320px, calc(var(--dsh-conversation-column-width, 100vw) - 176px))) !important;`,
+      `  --dsh-chat-user-width: min(${current.contentWidth}px, max(${CONTENT_WIDTH_MIN}px, calc(var(--dsh-conversation-column-width, 100vw) - 176px))) !important;`,
       '}',
       ':root [data-conversation-content]:not([data-conversation-variant="embedded"]) [data-width-handle] {',
       '  display: none !important;',
@@ -627,7 +634,9 @@ window.__ModuleLoader__.load({
     let instanceSeq = 0
 
     function sameConfig(left, right) {
-      return FIELDS.every(field => left[field] === right[field])
+      return FIELDS.every(field => field === 'fontFamily' && left.fontSource !== 'custom'
+        ? true
+        : left[field] === right[field])
     }
 
     /** 插件页的排版设置面板；通过 configForms 读写 Host 的 volatile 配置。 */
@@ -683,11 +692,11 @@ window.__ModuleLoader__.load({
         if (!editable || savingRef.current) return
         let nextValue = rawValue
         if (field === 'fontSource') nextValue = FONT_SOURCES.includes(rawValue) ? rawValue : 'follow'
-        else if (field === 'fontFamily') nextValue = String(rawValue).slice(0, 500)
+        else if (field === 'fontFamily') nextValue = String(rawValue).slice(0, FONT_FAMILY_LIMIT)
         else if (field === 'fontSize' || field === 'contentWidth') {
           const numeric = Number(rawValue)
           nextValue = Number.isFinite(numeric) && numeric > 0
-            ? Math.round(field === 'fontSize' ? clamp(numeric, 10, 22, FONT_SIZE_FALLBACK) : clamp(numeric, 560, 1600, CONTENT_WIDTH_FALLBACK))
+            ? Math.round(field === 'fontSize' ? clamp(numeric, 10, 22, FONT_SIZE_FALLBACK) : clamp(numeric, CONTENT_WIDTH_MIN, 1600, CONTENT_WIDTH_FALLBACK))
             : 0
         } else if (field === 'lineHeight') nextValue = roundTo(clamp(rawValue, 1.3, 2.2, DEFAULT_CONFIG.lineHeight), 2)
         else if (field === 'letterSpacing') nextValue = roundTo(clamp(rawValue, -0.02, 0.06, DEFAULT_CONFIG.letterSpacing), 3)
@@ -726,7 +735,8 @@ window.__ModuleLoader__.load({
 
       const save = () => {
         const next = normalizeConfig(values)
-        const ops = FIELDS.filter(field => next[field] !== base[field])
+        const ops = FIELDS
+          .filter(field => (field !== 'fontFamily' || next.fontSource === 'custom') && next[field] !== base[field])
           .map(field => ({ op: 'set', path: [field], value: next[field] }))
         void commit(ops)
       }
@@ -799,7 +809,7 @@ window.__ModuleLoader__.load({
       }
       const widthConfig = {
         labelKey: 'contentWidth', checkKey: 'contentWidthCustom', followKey: 'contentWidthFollowValue', hintKey: 'contentWidthHint',
-        min: 560, max: 1600, step: 10, fallback: CONTENT_WIDTH_FALLBACK, unit: 'px',
+        min: CONTENT_WIDTH_MIN, max: 1600, step: 10, fallback: CONTENT_WIDTH_FALLBACK, unit: 'px',
       }
       const fontSourceId = `${prefix}-fontSource`
       const fontFamilyId = `${prefix}-fontFamily`
@@ -841,7 +851,7 @@ window.__ModuleLoader__.load({
           h('label', { className: 'dsh-conv-typo-label', htmlFor: fontFamilyId }, t('fontFamily')),
           h('input', {
             id: fontFamilyId, className: 'dsh-conv-typo-input', type: 'text', value: values.fontFamily,
-            placeholder: t('fontFamilyPlaceholder'), maxLength: 500, spellCheck: false, autoComplete: 'off',
+            placeholder: t('fontFamilyPlaceholder'), maxLength: FONT_FAMILY_LIMIT, spellCheck: false, autoComplete: 'off',
             disabled: !editable, onChange: event => updateField('fontFamily', event.target.value),
           }),
           h('p', { className: 'dsh-conv-typo-hint' }, t('fontFamilyHint')),
