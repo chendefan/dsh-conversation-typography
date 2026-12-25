@@ -1,6 +1,6 @@
 {
   "name": "dsh-conversation-typography",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Refines the typography of assistant replies in DeepSeek Harness and adds one setting for conversation content width.",
   "license": "MIT",
@@ -16,7 +16,7 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "docs"],
   "engines": {
     "dsh": "^0.3.0-rc.1"
   },
