@@ -224,14 +224,14 @@ const STYLE_SOURCE = `
 function installStyle() {
   if (typeof document === 'undefined') return () => {}
   const style = document.createElement('style')
-  style.setAttribute('data-dsh-plugin', '@local/dsh-conversation-typography')
+  style.setAttribute('data-dsh-plugin', 'dsh-conversation-typography')
   style.textContent = STYLE_SOURCE
   document.head.appendChild(style)
   return () => style.remove()
 }
 
 window.__ModuleLoader__.load({
-  id: '@local/dsh-conversation-typography',
+  id: 'dsh-conversation-typography',
   factory() {
     return {
       inject: [],

@@ -1,5 +1,5 @@
 {
-  "name": "@local/dsh-conversation-typography",
+  "name": "dsh-conversation-typography",
   "version": "1.0.0",
   "private": true,
   "description": "Refines the typography of assistant replies: font, line height, heading hierarchy, and spacing.",
