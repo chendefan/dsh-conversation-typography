@@ -644,7 +644,7 @@ window.__ModuleLoader__.load({
 
     /** 插件页的排版设置面板；通过 configForms 读写 Host 的 volatile 配置。 */
     function SettingsPanel(props) {
-      const form = props.form
+      const form = props.configForm
       const t = typeof props.t === 'function' ? props.t : key => key
       const [snapshot, setSnapshot] = React.useState(() => form.getSnapshot())
       const [draft, setDraft] = React.useState(null)
@@ -877,6 +877,12 @@ window.__ModuleLoader__.load({
       ))
     }
 
+    /** 配置插槽的摘要视图不渲染表单，只在 bundle 页面显示完整设置。 */
+    function BundleConfig(props) {
+      if (props.view === 'summary') return null
+      return h(SettingsPanel, props)
+    }
+
     return {
       inject: [],
       apply(ctx) {
@@ -910,8 +916,8 @@ window.__ModuleLoader__.load({
             name: 'plugins.bundle.config',
             key: PLUGIN_ID,
             locale: PLUGIN_ID,
-            inject: () => ({ form }),
-          }, SettingsPanel))
+            inject: () => ({ configForm: form }),
+          }, BundleConfig))
         })
       },
     }
