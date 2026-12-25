@@ -541,18 +541,6 @@ const DICT_EN = {
   readonly: 'This configuration is read-only.',
 }
 
-/** 无对应翻译的语言沿用英文，避免出现原始 key。 */
-const DICTIONARIES = {
-  zh: DICT_ZH,
-  en: DICT_EN,
-  ja: DICT_EN,
-  es: DICT_EN,
-  fr: DICT_EN,
-  de: DICT_EN,
-  ru: DICT_EN,
-  pt: DICT_EN,
-}
-
 /** 将任意输入夹到数值区间，非数字时使用回退值。 */
 function clamp(value, min, max, fallback) {
   if (value === undefined || value === null || value === '') return fallback
@@ -645,16 +633,29 @@ window.__ModuleLoader__.load({
     /** 插件页的排版设置面板；通过 configForms 读写 Host 的 volatile 配置。 */
     function SettingsPanel(props) {
       const form = props.configForm
-      const t = typeof props.t === 'function' ? props.t : key => key
+      const localeService = props.localeService
       const [snapshot, setSnapshot] = React.useState(() => form.getSnapshot())
       const [draft, setDraft] = React.useState(null)
       const [saving, setSaving] = React.useState(false)
       const [outcome, setOutcome] = React.useState('')
+      const [locale, setLocale] = React.useState(() => {
+        try { return localeService?.getLocale?.().active ?? 'en' } catch { return 'en' }
+      })
       const mounted = React.useRef(false)
       const savingRef = React.useRef(false)
       const sequence = React.useRef(0)
       if (sequence.current === 0) sequence.current = ++instanceSeq
       const prefix = `dsh-conv-typo-${sequence.current}`
+
+      React.useEffect(() => {
+        if (localeService === undefined || typeof localeService.subscribe !== 'function'
+          || typeof localeService.getLocale !== 'function') return undefined
+        let active = true
+        const syncLocale = () => { if (active) setLocale(localeService.getLocale().active) }
+        syncLocale()
+        const dispose = localeService.subscribe(syncLocale)
+        return () => { active = false; dispose() }
+      }, [localeService])
 
       React.useEffect(() => {
         mounted.current = true
@@ -671,6 +672,8 @@ window.__ModuleLoader__.load({
 
       const base = normalizeConfig(snapshot.value)
       const values = draft ?? base
+      const labels = String(locale ?? 'en').toLowerCase().startsWith('zh') ? DICT_ZH : DICT_EN
+      const t = key => labels[key] ?? DICT_EN[key] ?? key
       const ready = snapshot.status === 'ready'
       const writable = ready && snapshot.writable
       const editable = writable && !saving
@@ -911,12 +914,10 @@ window.__ModuleLoader__.load({
           }
           scope.effect(() => form.subscribe(sync), 'dsh-conversation-typography: settings')
           sync()
-          scope.effect(() => scope.locale.register(PLUGIN_ID, DICTIONARIES), 'dsh-conversation-typography: locale')
           scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
             name: 'plugins.bundle.config',
             key: PLUGIN_ID,
-            locale: PLUGIN_ID,
-            inject: () => ({ configForm: form }),
+            inject: () => ({ configForm: form, localeService: scope.locale }),
           }, BundleConfig))
         })
       },
