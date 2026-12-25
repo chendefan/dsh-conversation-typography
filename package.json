@@ -1,8 +1,8 @@
 {
   "name": "dsh-conversation-typography",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Refines the typography of assistant replies: font, line height, heading hierarchy, and spacing.",
+  "description": "Refines the typography of assistant replies in DeepSeek Harness, with adjustable font, spacing, and conversation width.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -20,12 +20,20 @@
   "engines": {
     "dsh": "^0.3.0-rc.1"
   },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0"
+  },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   }
 }

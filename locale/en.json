@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Conversation typography",
-    "description": "Refines how assistant replies read: a more comfortable font and line height, a clearer heading hierarchy, comfortable paragraph spacing, and quieter quotes, tables, and inline code. Applies only to the reply body in the conversation flow, leaving reasoning and tool details unchanged. Works in light and dark themes and follows DSH's font and content-size settings. No configuration is needed; turn it off on the Plugins page to restore the default layout."
+    "description": "Refines how assistant replies read: a more comfortable font and line height, a clearer heading hierarchy, comfortable paragraph spacing, and quieter quotes, tables, and inline code. A typography settings panel on the Plugins page lets you adjust the font, body size, line height, letter spacing, paragraph spacing, and conversation content width. Applies only to the reply body in the conversation flow, leaving reasoning and tool details unchanged. Works in light and dark themes and follows DSH font settings. Turn it off on the Plugins page to restore the default layout."
   }
 }
