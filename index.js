@@ -2,8 +2,9 @@
 import Schema from '@deepseek-ai/schemastery'
 
 /**
- * The bundle exposes one editable preference: the conversation content width.
- * It is volatile so the settings form can change it while the Web UI applies it live.
+ * The bundle exposes exactly one editable preference: the conversation content width.
+ * All other typography styling is fixed; no other settings are exposed.
+ * The field is volatile so the settings form can change it while the Web UI applies it live.
  */
 export const Config = Schema.object({
   contentWidth: Schema.number()

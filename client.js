@@ -1,7 +1,8 @@
 /**
  * 对话排版美化 —— 浏览器侧。
  *
- * 自动美化助手回复正文的排版；唯一可调设置是对话内容宽度。
+ * 自动美化助手回复正文的排版；字体、字号、行高、间距、标题、引用、表格与代码样式
+ * 均为内置默认值，不暴露为设置项。唯一可调设置是对话内容宽度。
  * 样式只使用主题变量（--dsw-alias-*）与宿主公开的字体/字号变量；
  * 宽度设置通过 Host Config（volatile 字段）→ dsh-settings 配置表单同步。
  */
@@ -13,6 +14,7 @@ const CONTENT_WIDTH_FALLBACK = 800
 const BASE_CSS = `
 /*
  * 助手回复的 Markdown 正文（排除推理过程使用的紧凑排版）。
+ * 以下排版样式均为内置默认值，自动生效，不是可调设置。
  * 字体跟随 DSH 设置中的自定义字体；未设置时使用内置字体栈。
  */
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) {
