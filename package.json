@@ -1,8 +1,8 @@
 {
   "name": "dsh-conversation-typography",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
-  "description": "Refines the typography of assistant replies in DeepSeek Harness, with adjustable font, spacing, and conversation width.",
+  "description": "Refines the typography of assistant replies in DeepSeek Harness and adds one setting for conversation content width.",
   "license": "MIT",
   "repository": {
     "type": "git",

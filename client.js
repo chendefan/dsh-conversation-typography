@@ -1,56 +1,33 @@
 /**
  * 对话排版美化 —— 浏览器侧。
  *
- * 向页面注入一份作用域限定在对话流内的样式表，并在插件页提供设置面板。
- * 样式只使用主题变量（--dsw-alias-*）与宿主公开的字体/字号变量；可调项
- * 通过 Host Config（volatile 字段）→ dsh-settings 配置表单同步到此处。
+ * 自动美化助手回复正文的排版；唯一可调设置是对话内容宽度。
+ * 样式只使用主题变量（--dsw-alias-*）与宿主公开的字体/字号变量；
+ * 宽度设置通过 Host Config（volatile 字段）→ dsh-settings 配置表单同步。
  */
 const PLUGIN_ID = 'dsh-conversation-typography'
-const FIELDS = ['fontSource', 'fontFamily', 'fontSize', 'lineHeight', 'letterSpacing', 'paragraphGap', 'contentWidth']
-const FONT_SOURCES = ['follow', 'builtin', 'custom']
-const FONT_SIZE_FALLBACK = 15
-const CONTENT_WIDTH_FALLBACK = 800
 const CONTENT_WIDTH_MIN = 640
-const FONT_FAMILY_LIMIT = 500
-const GENERIC_FAMILIES = new Set([
-  'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif',
-  'ui-monospace', 'ui-rounded', 'emoji', 'math', 'fangsong', '-apple-system', 'blinkmacsystemfont',
-])
-
-/** 与 Host index.js 的 Config 默认值保持一致；配置表单尚未就绪时作为回退。 */
-const DEFAULT_CONFIG = Object.freeze({
-  fontSource: 'follow',
-  fontFamily: '',
-  fontSize: 0,
-  lineHeight: 1.76,
-  letterSpacing: 0.006,
-  paragraphGap: 1.15,
-  contentWidth: 0,
-})
+const CONTENT_WIDTH_MAX = 1600
+const CONTENT_WIDTH_FALLBACK = 800
 
 const BASE_CSS = `
-:root {
-  --dsh-conv-typo-builtin-font: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Source Han Sans SC",
-    "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
-}
-
 /*
  * 助手回复的 Markdown 正文（排除推理过程使用的紧凑排版）。
- * 字体优先级：手动 --dsh-conv-typo-font > 插件设置中的字体来源 > DSH 自定义字体 > 内置字体栈。
+ * 字体跟随 DSH 设置中的自定义字体；未设置时使用内置字体栈。
  */
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) {
-  --dsh-conv-typo-effective-gap: var(--dsh-conv-typo-gap, var(--dsh-conv-typo-gap-config, 1.15em));
-  --dsh-conv-typo-font-delta: calc(var(--dsh-conv-typo-font-size-config, var(--dsh-content-font-size, 14px)) - 14px);
-  font-family: var(--dsh-conv-typo-font, var(--dsh-conv-typo-font-config, var(--dsh-font-family-text, var(--dsh-conv-typo-builtin-font))));
-  font-size: var(--dsh-conv-typo-font-size-config, var(--dsh-content-font-size, 14px));
-  line-height: var(--dsh-conv-typo-leading, var(--dsh-conv-typo-leading-config, 1.76));
-  letter-spacing: var(--dsh-conv-typo-tracking, var(--dsh-conv-typo-tracking-config, 0.006em));
+  font-family: var(--dsh-font-family-text,
+    "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei",
+    "Helvetica Neue", Arial, sans-serif);
+  font-size: var(--dsh-content-font-size, 14px);
+  line-height: 1.76;
+  letter-spacing: 0.006em;
   color: var(--dsw-alias-label-primary);
   font-kerning: normal;
   text-rendering: optimizeLegibility;
-  /* 让宿主基于该变量的图片段落间距一起跟随新的段落节奏。 */
-  --dsl-markdown-paragraph-gap: var(--dsh-conv-typo-effective-gap);
+  /* 让宿主基于该变量的图片段落间距与正文段落节奏一致。 */
+  --dsl-markdown-paragraph-gap: 1.15em;
 }
 
 /* 标题：更清楚的层级与更克制的节奏。 */
@@ -63,7 +40,7 @@ const BASE_CSS = `
 
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) h1 {
   margin: 1.15em 0 0.46em;
-  font-size: calc(23px + var(--dsh-conv-typo-font-delta, 0px));
+  font-size: calc(23px + var(--dsh-content-font-delta, 0px));
   line-height: 1.32;
   font-weight: 700;
 }
@@ -72,21 +49,21 @@ const BASE_CSS = `
   margin: 1.2em 0 0.55em;
   padding-bottom: 0.32em;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
-  font-size: calc(19px + var(--dsh-conv-typo-font-delta, 0px));
+  font-size: calc(19px + var(--dsh-content-font-delta, 0px));
   line-height: 1.38;
   font-weight: 600;
 }
 
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) h3 {
   margin: 1.2em 0 0.48em;
-  font-size: calc(17px + var(--dsh-conv-typo-font-delta, 0px));
+  font-size: calc(17px + var(--dsh-content-font-delta, 0px));
   line-height: 1.45;
   font-weight: 600;
 }
 
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) h4 {
   margin: 1.15em 0 0.4em;
-  font-size: calc(15px + var(--dsh-conv-typo-font-delta, 0px));
+  font-size: calc(15px + var(--dsh-content-font-delta, 0px));
   line-height: 1.5;
   font-weight: 600;
 }
@@ -102,11 +79,11 @@ const BASE_CSS = `
 
 /* 段落与列表：放松块间距，收紧条目间距，保持缩进稳定。 */
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) p {
-  margin: var(--dsh-conv-typo-effective-gap) 0;
+  margin: 1.15em 0;
 }
 
 [data-chat-flow] [data-chat-flow-kind="assistant-step"] div[class*="_markdown"]:not([data-markdown-variant="compact"]) :is(ul, ol) {
-  margin: var(--dsh-conv-typo-effective-gap) 0;
+  margin: 1.15em 0;
   padding-left: 1.45em;
 }
 
@@ -240,7 +217,7 @@ const BASE_CSS = `
   }
 }
 
-/* 插件页设置面板 */
+/* 插件页设置面板（仅对话内容宽度） */
 .dsh-conv-typo-settings {
   display: flex;
   flex-direction: column;
@@ -270,23 +247,6 @@ const BASE_CSS = `
   margin: 0;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.dsh-conv-typo-group {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 0.5px solid var(--dsw-alias-border-l1);
-}
-
-.dsh-conv-typo-group-title {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
   color: var(--dsw-alias-label-secondary);
 }
 
@@ -336,37 +296,6 @@ const BASE_CSS = `
 .dsh-conv-typo-range:disabled {
   cursor: not-allowed;
   opacity: 0.45;
-}
-
-.dsh-conv-typo-select,
-.dsh-conv-typo-input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-2));
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.dsh-conv-typo-input::placeholder {
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.dsh-conv-typo-select:focus-visible,
-.dsh-conv-typo-input:focus-visible {
-  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: 1px;
-}
-
-.dsh-conv-typo-select:disabled,
-.dsh-conv-typo-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .dsh-conv-typo-check {
@@ -466,32 +395,12 @@ const BASE_CSS = `
 `
 
 const DICT_ZH = {
-  heading: '排版设置',
-  lead: '调整助手回复的字体、行距与间距，以及对话内容的显示宽度。修改后点击“保存”生效。',
-  groupFont: '字体',
-  fontSource: '字体来源',
-  fontFollow: '跟随 DSH 字体设置',
-  fontBuiltin: '内置优化字体栈',
-  fontCustom: '自定义字体栈',
-  fontFamily: '自定义字体栈',
-  fontFamilyPlaceholder: '"LXGW WenKai", "PingFang SC", sans-serif',
-  fontFamilyHint: '输入逗号分隔的字体名；留空时使用内置字体栈。',
-  fontHint: '“跟随 DSH 字体设置”优先使用 DSH 设置里的自定义字体，未设置时使用内置字体栈。',
-  groupType: '排版',
-  fontSize: '正文字号',
-  fontSizeCustom: '自定义正文字号',
-  fontSizeHint: '不勾选时跟随 DSH 设置中的“内容字号”。',
-  fontSizeFollowValue: '跟随 DSH',
-  lineHeight: '行高',
-  letterSpacing: '字距',
-  paragraphGap: '段落间距',
-  gapHint: '同时作用于列表外边距与图片段落间距。',
-  groupWidth: '对话宽度',
+  heading: '对话宽度设置',
+  lead: '调整对话内容的显示宽度；其他排版样式保持自动生效。修改后点击“保存”生效。',
   contentWidth: '对话内容宽度',
   contentWidthCustom: '自定义对话内容宽度',
   contentWidthFollowValue: '跟随 DSH 默认',
-  contentWidthHint: '自定义宽度会覆盖并暂时隐藏内置的宽度拖动手柄；取消勾选即可恢复默认自适应宽度和手柄。实际宽度会随窗口自动收缩。',
-  scopeNote: '排版只作用于助手回复的正文；推理过程、工具详情和其他区域保持原样。',
+  contentWidthHint: '自定义宽度会覆盖并隐藏内置的宽度拖动手柄；取消勾选即可恢复默认自适应宽度和手柄。实际宽度会随窗口自动收缩。',
   save: '保存',
   reset: '恢复默认',
   discard: '放弃更改',
@@ -505,32 +414,12 @@ const DICT_ZH = {
 }
 
 const DICT_EN = {
-  heading: 'Typography settings',
-  lead: 'Tune the font, line spacing, and gaps of assistant replies, plus how wide conversation content appears. Changes take effect after you save.',
-  groupFont: 'Font',
-  fontSource: 'Font source',
-  fontFollow: 'Follow DSH font settings',
-  fontBuiltin: 'Built-in optimized stack',
-  fontCustom: 'Custom font stack',
-  fontFamily: 'Custom font stack',
-  fontFamilyPlaceholder: '"Inter", "PingFang SC", sans-serif',
-  fontFamilyHint: 'Enter a comma-separated list of font families. Leave empty to use the built-in stack.',
-  fontHint: 'Follow DSH font settings uses the custom font from Settings when one is set; otherwise it falls back to the built-in stack.',
-  groupType: 'Typography',
-  fontSize: 'Body font size',
-  fontSizeCustom: 'Custom body font size',
-  fontSizeHint: 'When unchecked, follows the content font size in DSH Settings.',
-  fontSizeFollowValue: 'Follow DSH',
-  lineHeight: 'Line height',
-  letterSpacing: 'Letter spacing',
-  paragraphGap: 'Paragraph spacing',
-  gapHint: 'Also controls list margins and the spacing of image paragraphs.',
-  groupWidth: 'Conversation width',
+  heading: 'Conversation width',
+  lead: 'Adjust how wide conversation content appears; the rest of the typography styling stays automatic. Changes take effect after you save.',
   contentWidth: 'Conversation content width',
   contentWidthCustom: 'Custom conversation content width',
   contentWidthFollowValue: 'Follow DSH default',
-  contentWidthHint: 'A custom width overrides the built-in width handles and hides them while active. Uncheck to restore the adaptive width and handles. The actual width still shrinks with the window.',
-  scopeNote: 'Typography applies to assistant reply bodies only; reasoning, tool details, and other areas stay unchanged.',
+  contentWidthHint: 'A custom width overrides and hides the built-in width handles. Uncheck to restore the adaptive width and handles. The actual width still shrinks with the window.',
   save: 'Save',
   reset: 'Restore defaults',
   discard: 'Discard changes',
@@ -543,87 +432,26 @@ const DICT_EN = {
   readonly: 'This configuration is read-only.',
 }
 
-/** 将任意输入夹到数值区间，非数字时使用回退值。 */
-function clamp(value, min, max, fallback) {
-  if (value === undefined || value === null || value === '') return fallback
+/** 0 表示跟随 DSH 默认宽度；自定义宽度夹在 640–1600 px。 */
+function normalizeContentWidth(value) {
+  if (value === undefined || value === null || value === '') return 0
   const number = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback
+  if (!Number.isFinite(number) || number <= 0) return 0
+  return Math.round(Math.min(CONTENT_WIDTH_MAX, Math.max(CONTENT_WIDTH_MIN, number)))
 }
 
-/** 四舍五入到指定小数位，避免滑杆产生长尾小数。 */
-function roundTo(value, digits) {
-  const factor = 10 ** digits
-  return Math.round(value * factor) / factor
-}
-
-/** 规范化并夹取设置值；UI、样式与保存共用同一套规则。 */
-function normalizeConfig(value) {
-  const source = value !== null && typeof value === 'object' ? value : {}
-  const rawFontSize = source.fontSize === undefined || source.fontSize === null || source.fontSize === ''
-    ? 0
-    : Number(source.fontSize)
-  const rawContentWidth = source.contentWidth === undefined || source.contentWidth === null || source.contentWidth === ''
-    ? 0
-    : Number(source.contentWidth)
-  return {
-    fontSource: FONT_SOURCES.includes(source.fontSource) ? source.fontSource : DEFAULT_CONFIG.fontSource,
-    fontFamily: typeof source.fontFamily === 'string' ? source.fontFamily.slice(0, FONT_FAMILY_LIMIT) : '',
-    fontSize: Number.isFinite(rawFontSize) && rawFontSize > 0
-      ? Math.round(clamp(rawFontSize, 10, 22, FONT_SIZE_FALLBACK))
-      : 0,
-    lineHeight: roundTo(clamp(source.lineHeight, 1.3, 2.2, DEFAULT_CONFIG.lineHeight), 2),
-    letterSpacing: roundTo(clamp(source.letterSpacing, -0.02, 0.06, DEFAULT_CONFIG.letterSpacing), 3),
-    paragraphGap: roundTo(clamp(source.paragraphGap, 0.5, 2.2, DEFAULT_CONFIG.paragraphGap), 2),
-    contentWidth: Number.isFinite(rawContentWidth) && rawContentWidth > 0
-      ? Math.round(clamp(rawContentWidth, CONTENT_WIDTH_MIN, 1600, CONTENT_WIDTH_FALLBACK))
-      : 0,
-  }
-}
-
-/** 把逗号分隔的字体名转换为安全的 CSS 字体列表（与 DSH 的字体设置规则一致）。 */
-function normalizeFontFamily(value) {
-  const families = String(value ?? '').split(',')
-    .map(name => name.replace(/["'\\<>\u0000-\u001f\u007f]/gu, '').replace(/\s+/gu, ' ').trim())
-    .filter(name => name !== '')
-    .slice(0, 12)
-    .map(name => GENERIC_FAMILIES.has(name.toLowerCase()) ? name : `"${name}"`)
-  let list = ''
-  for (const family of families) {
-    const candidate = list === '' ? family : `${list}, ${family}`
-    if (candidate.length > FONT_FAMILY_LIMIT) break
-    list = candidate
-  }
-  return list
-}
-
-/** 生成跟随当前设置变化的 CSS 变量与对话宽度覆盖规则。 */
-function buildRuntimeCss(config) {
-  const current = normalizeConfig(config)
-  const lines = [
-    ':root {',
-    `  --dsh-conv-typo-leading-config: ${current.lineHeight};`,
-    `  --dsh-conv-typo-tracking-config: ${current.letterSpacing}em;`,
-    `  --dsh-conv-typo-gap-config: ${current.paragraphGap}em;`,
-  ]
-  if (current.fontSource === 'builtin') {
-    lines.push('  --dsh-conv-typo-font-config: var(--dsh-conv-typo-builtin-font);')
-  } else if (current.fontSource === 'custom') {
-    const stack = normalizeFontFamily(current.fontFamily)
-    lines.push(`  --dsh-conv-typo-font-config: ${stack === '' ? 'var(--dsh-conv-typo-builtin-font)' : stack};`)
-  }
-  if (current.fontSize > 0) lines.push(`  --dsh-conv-typo-font-size-config: ${current.fontSize}px;`)
-  lines.push('}')
-  if (current.contentWidth > 0) {
-    lines.push(
-      ':root [data-conversation-content]:not([data-conversation-variant="embedded"]) {',
-      `  --dsh-chat-user-width: min(${current.contentWidth}px, max(${CONTENT_WIDTH_MIN}px, calc(var(--dsh-conversation-column-width, 100vw) - 176px))) !important;`,
-      '}',
-      ':root [data-conversation-content]:not([data-conversation-variant="embedded"]) [data-width-handle] {',
-      '  display: none !important;',
-      '}',
-    )
-  }
-  return lines.join('\n')
+/** 自定义宽度生效时覆盖宿主宽度变量，并隐藏内置宽度拖动手柄。 */
+function buildWidthCss(value) {
+  const width = normalizeContentWidth(value)
+  if (width === 0) return ''
+  return [
+    ':root [data-conversation-content]:not([data-conversation-variant="embedded"]) {',
+    `  --dsh-chat-user-width: min(${width}px, max(${CONTENT_WIDTH_MIN}px, calc(var(--dsh-conversation-column-width, 100vw) - 176px))) !important;`,
+    '}',
+    ':root [data-conversation-content]:not([data-conversation-variant="embedded"]) [data-width-handle] {',
+    '  display: none !important;',
+    '}',
+  ].join('\n')
 }
 
 window.__ModuleLoader__.load({
@@ -633,13 +461,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     let instanceSeq = 0
 
-    function sameConfig(left, right) {
-      return FIELDS.every(field => field === 'fontFamily' && left.fontSource !== 'custom'
-        ? true
-        : left[field] === right[field])
-    }
-
-    /** 插件页的排版设置面板；通过 configForms 读写 Host 的 volatile 配置。 */
+    /** 插件页的宽度设置面板；通过 configForms 读写 Host 的 contentWidth。 */
     function SettingsPanel(props) {
       const form = props.configForm
       const localeService = props.localeService
@@ -679,30 +501,19 @@ window.__ModuleLoader__.load({
         }
       }, [form])
 
-      const base = normalizeConfig(snapshot.value)
-      const values = draft ?? base
+      const base = normalizeContentWidth(snapshot.value?.contentWidth)
+      const value = draft ?? base
       const labels = String(locale ?? 'en').toLowerCase().startsWith('zh') ? DICT_ZH : DICT_EN
       const t = key => labels[key] ?? DICT_EN[key] ?? key
       const ready = snapshot.status === 'ready'
       const writable = ready && snapshot.writable
       const editable = writable && !saving
-      const dirty = draft !== null && !sameConfig(draft, base)
+      const dirty = draft !== null && draft !== base
 
-      const updateField = (field, rawValue) => {
+      const updateWidth = rawValue => {
         if (!editable || savingRef.current) return
-        let nextValue = rawValue
-        if (field === 'fontSource') nextValue = FONT_SOURCES.includes(rawValue) ? rawValue : 'follow'
-        else if (field === 'fontFamily') nextValue = String(rawValue).slice(0, FONT_FAMILY_LIMIT)
-        else if (field === 'fontSize' || field === 'contentWidth') {
-          const numeric = Number(rawValue)
-          nextValue = Number.isFinite(numeric) && numeric > 0
-            ? Math.round(field === 'fontSize' ? clamp(numeric, 10, 22, FONT_SIZE_FALLBACK) : clamp(numeric, CONTENT_WIDTH_MIN, 1600, CONTENT_WIDTH_FALLBACK))
-            : 0
-        } else if (field === 'lineHeight') nextValue = roundTo(clamp(rawValue, 1.3, 2.2, DEFAULT_CONFIG.lineHeight), 2)
-        else if (field === 'letterSpacing') nextValue = roundTo(clamp(rawValue, -0.02, 0.06, DEFAULT_CONFIG.letterSpacing), 3)
-        else if (field === 'paragraphGap') nextValue = roundTo(clamp(rawValue, 0.5, 2.2, DEFAULT_CONFIG.paragraphGap), 2)
-        const next = { ...values, [field]: nextValue }
-        setDraft(sameConfig(next, base) ? null : next)
+        const next = normalizeContentWidth(rawValue)
+        setDraft(next === base ? null : next)
         setOutcome('')
       }
 
@@ -734,19 +545,17 @@ window.__ModuleLoader__.load({
       }
 
       const save = () => {
-        const next = normalizeConfig(values)
-        const ops = FIELDS
-          .filter(field => (field !== 'fontFamily' || next.fontSource === 'custom') && next[field] !== base[field])
-          .map(field => ({ op: 'set', path: [field], value: next[field] }))
-        void commit(ops)
+        const next = normalizeContentWidth(value)
+        void commit(next === base ? [] : [{ op: 'set', path: ['contentWidth'], value: next }])
       }
 
       const reset = () => {
         const user = snapshot.user !== null && typeof snapshot.user === 'object' && !Array.isArray(snapshot.user)
           ? snapshot.user
           : {}
-        const ops = FIELDS.filter(field => Object.prototype.hasOwnProperty.call(user, field))
-          .map(field => ({ op: 'unset', path: [field] }))
+        const ops = Object.prototype.hasOwnProperty.call(user, 'contentWidth')
+          ? [{ op: 'unset', path: ['contentWidth'] }]
+          : []
         void commit(ops)
       }
 
@@ -756,64 +565,10 @@ window.__ModuleLoader__.load({
         setOutcome('')
       }
 
-      const format = value => String(value)
-      const rangeRow = (field, labelKey, value, config) => {
-        const id = `${prefix}-${field}`
-        const text = field === 'lineHeight' ? format(value) : `${format(value)} ${config.unit}`
-        return h('div', { className: 'dsh-conv-typo-field', key: field },
-          h('div', { className: 'dsh-conv-typo-field-head' },
-            h('label', { className: 'dsh-conv-typo-label', htmlFor: id }, t(labelKey)),
-            h('output', { className: 'dsh-conv-typo-value', htmlFor: id }, text),
-          ),
-          h('input', {
-            id, className: 'dsh-conv-typo-range', type: 'range',
-            min: config.min, max: config.max, step: config.step, value,
-            disabled: !editable, onChange: event => updateField(field, Number(event.target.value)),
-          }),
-        )
-      }
-      const customNumberRow = (field, config) => {
-        const value = values[field]
-        const custom = value > 0
-        const rangeId = `${prefix}-${field}`
-        const checkId = `${prefix}-${field}-custom`
-        return h('div', { className: 'dsh-conv-typo-field', key: field },
-          h('div', { className: 'dsh-conv-typo-field-head' },
-            h('span', { className: 'dsh-conv-typo-label' }, t(config.labelKey)),
-            h('output', { className: 'dsh-conv-typo-value', htmlFor: custom ? rangeId : undefined },
-              custom ? `${format(value)} ${config.unit}` : t(config.followKey)),
-          ),
-          h('label', { className: 'dsh-conv-typo-check', htmlFor: checkId },
-            h('input', {
-              id: checkId, type: 'checkbox', checked: custom, disabled: !editable,
-              onChange: event => updateField(field, event.target.checked ? config.fallback : 0),
-            }),
-            t(config.checkKey),
-          ),
-          custom ? h('input', {
-            id: rangeId, className: 'dsh-conv-typo-range', type: 'range',
-            min: config.min, max: config.max, step: config.step, value,
-            'aria-label': t(config.labelKey), disabled: !editable,
-            onChange: event => updateField(field, Number(event.target.value)),
-          }) : null,
-          h('p', { className: 'dsh-conv-typo-hint' }, t(config.hintKey)),
-        )
-      }
-
-      const lineConfig = { min: 1.3, max: 2.2, step: 0.01, unit: '' }
-      const trackingConfig = { min: -0.02, max: 0.06, step: 0.001, unit: 'em' }
-      const gapConfig = { min: 0.5, max: 2.2, step: 0.05, unit: 'em' }
-      const fontSizeConfig = {
-        labelKey: 'fontSize', checkKey: 'fontSizeCustom', followKey: 'fontSizeFollowValue', hintKey: 'fontSizeHint',
-        min: 10, max: 22, step: 1, fallback: FONT_SIZE_FALLBACK, unit: 'px',
-      }
-      const widthConfig = {
-        labelKey: 'contentWidth', checkKey: 'contentWidthCustom', followKey: 'contentWidthFollowValue', hintKey: 'contentWidthHint',
-        min: CONTENT_WIDTH_MIN, max: 1600, step: 10, fallback: CONTENT_WIDTH_FALLBACK, unit: 'px',
-      }
-      const fontSourceId = `${prefix}-fontSource`
-      const fontFamilyId = `${prefix}-fontFamily`
       const titleId = `${prefix}-title`
+      const checkId = `${prefix}-contentWidth-custom`
+      const rangeId = `${prefix}-contentWidth`
+      const custom = value > 0
 
       let statusKey = ''
       let statusTone
@@ -834,42 +589,27 @@ window.__ModuleLoader__.load({
         h('h3', { id: titleId, className: 'dsh-conv-typo-settings-title' }, t('heading')),
         h('p', { className: 'dsh-conv-typo-settings-lead' }, t('lead')),
       ),
-      h('div', { className: 'dsh-conv-typo-group' },
-        h('h4', { className: 'dsh-conv-typo-group-title' }, t('groupFont')),
-        h('div', { className: 'dsh-conv-typo-field' },
-          h('label', { className: 'dsh-conv-typo-label', htmlFor: fontSourceId }, t('fontSource')),
-          h('select', {
-            id: fontSourceId, className: 'dsh-conv-typo-select', value: values.fontSource, disabled: !editable,
-            onChange: event => updateField('fontSource', event.target.value),
-          },
-          h('option', { value: 'follow' }, t('fontFollow')),
-          h('option', { value: 'builtin' }, t('fontBuiltin')),
-          h('option', { value: 'custom' }, t('fontCustom'))),
-          h('p', { className: 'dsh-conv-typo-hint' }, t('fontHint')),
+      h('div', { className: 'dsh-conv-typo-field' },
+        h('div', { className: 'dsh-conv-typo-field-head' },
+          h('span', { className: 'dsh-conv-typo-label' }, t('contentWidth')),
+          h('output', { className: 'dsh-conv-typo-value', htmlFor: custom ? rangeId : undefined },
+            custom ? `${value} px` : t('contentWidthFollowValue')),
         ),
-        values.fontSource === 'custom' ? h('div', { className: 'dsh-conv-typo-field' },
-          h('label', { className: 'dsh-conv-typo-label', htmlFor: fontFamilyId }, t('fontFamily')),
+        h('label', { className: 'dsh-conv-typo-check', htmlFor: checkId },
           h('input', {
-            id: fontFamilyId, className: 'dsh-conv-typo-input', type: 'text', value: values.fontFamily,
-            placeholder: t('fontFamilyPlaceholder'), maxLength: FONT_FAMILY_LIMIT, spellCheck: false, autoComplete: 'off',
-            disabled: !editable, onChange: event => updateField('fontFamily', event.target.value),
+            id: checkId, type: 'checkbox', checked: custom, disabled: !editable,
+            onChange: event => updateWidth(event.target.checked ? (base > 0 ? base : CONTENT_WIDTH_FALLBACK) : 0),
           }),
-          h('p', { className: 'dsh-conv-typo-hint' }, t('fontFamilyHint')),
-        ) : null,
+          t('contentWidthCustom'),
+        ),
+        custom ? h('input', {
+          id: rangeId, className: 'dsh-conv-typo-range', type: 'range',
+          min: CONTENT_WIDTH_MIN, max: CONTENT_WIDTH_MAX, step: 10, value,
+          'aria-label': t('contentWidth'), disabled: !editable,
+          onChange: event => updateWidth(Number(event.target.value)),
+        }) : null,
+        h('p', { className: 'dsh-conv-typo-hint' }, t('contentWidthHint')),
       ),
-      h('div', { className: 'dsh-conv-typo-group' },
-        h('h4', { className: 'dsh-conv-typo-group-title' }, t('groupType')),
-        customNumberRow('fontSize', fontSizeConfig),
-        rangeRow('lineHeight', 'lineHeight', values.lineHeight, lineConfig),
-        rangeRow('letterSpacing', 'letterSpacing', values.letterSpacing, trackingConfig),
-        rangeRow('paragraphGap', 'paragraphGap', values.paragraphGap, gapConfig),
-        h('p', { className: 'dsh-conv-typo-hint' }, t('gapHint')),
-      ),
-      h('div', { className: 'dsh-conv-typo-group' },
-        h('h4', { className: 'dsh-conv-typo-group-title' }, t('groupWidth')),
-        customNumberRow('contentWidth', widthConfig),
-      ),
-      h('p', { className: 'dsh-conv-typo-hint' }, t('scopeNote')),
       h('div', { className: 'dsh-conv-typo-actions' },
         h('button', {
           type: 'button', className: 'dsh-conv-typo-button dsh-conv-typo-button-primary',
@@ -900,9 +640,9 @@ window.__ModuleLoader__.load({
       inject: [],
       apply(ctx) {
         let styleElement
-        let current = DEFAULT_CONFIG
+        let currentWidth = 0
         const renderStyle = () => {
-          if (styleElement !== undefined) styleElement.textContent = BASE_CSS + buildRuntimeCss(current)
+          if (styleElement !== undefined) styleElement.textContent = BASE_CSS + buildWidthCss(currentWidth)
         }
         ctx.effect(() => {
           if (typeof document === 'undefined') return () => {}
@@ -919,10 +659,10 @@ window.__ModuleLoader__.load({
         ctx.inject(['configForms', 'slots', 'locale'], scope => {
           const form = scope.configForms.get(PLUGIN_ID)
           const sync = () => {
-            current = normalizeConfig(form.getSnapshot().value)
+            currentWidth = normalizeContentWidth(form.getSnapshot().value?.contentWidth)
             renderStyle()
           }
-          scope.effect(() => form.subscribe(sync), 'dsh-conversation-typography: settings')
+          scope.effect(() => form.subscribe(sync), 'dsh-conversation-typography: width')
           sync()
           scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
             name: 'plugins.bundle.config',
