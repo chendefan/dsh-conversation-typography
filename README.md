@@ -36,6 +36,6 @@ https://github.com/chendefan/dsh-conversation-typography
 
 ## 兼容性
 
-支持 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`，以及 `0.4.0-rc.1` 及之后的 `0.4` 系列（清单 `engines.dsh` 声明 `^0.3.0-rc.1 || ^0.4.0-rc.1`）。宽度设置使用 DSH 插件配置表单（`plugins.bundle.config`）与 `configForms` 服务；在 `0.4.0-rc.1` 上已核对清单校验、设置表单、插槽注册与宽度相关的 DOM/CSS 入口。
+支持 DSH `>=0.3.0-rc.1 <0.5.0-0`（清单 `engines.dsh` 直接声明该范围）：从 `0.3.0-rc.1` 起的 `0.3` 系列到整个 `0.4` 系列（包含 `0.4.0-rc.1`），不含 `0.5`。宽度设置使用 DSH 插件配置表单（`plugins.bundle.config`）与 `configForms` 服务；在 `0.4.0-rc.1` 上已核对清单校验、设置表单、插槽注册与宽度相关的 DOM/CSS 入口。
 
 若未来版本调整了这些入口，宽度设置可能不再生效（关闭插件即可完全恢复）。
